@@ -1,11 +1,12 @@
----
 namespace: mxmehl
 name: uberspace
-version: 0.1.0
+version: 0.2.0
 readme: README.md
 authors:
   - Max Mehl
-description: Roles to manage Uberspace 7 and 8 accounts (domains, SSH keys, logs, web directories, backups, monitoring)
+description: >-
+  Roles to manage Uberspace 7 and 8 accounts (domains, SSH keys, logs, web
+  directories, backups, monitoring)
 license:
   - Apache-2.0
 repository: https://github.com/mxmehl/ansible-uberspace
@@ -16,12 +17,12 @@ tags:
   - hosting
   - backup
 dependencies:
-  community.crypto: ">=2.0.0"
-  ansible.posix: ">=1.0.0"
-  community.general: ">=8.0.0"
+  community.crypto: '>=2.0.0'
+  ansible.posix: '>=1.0.0'
+  community.general: '>=8.0.0'
 build_ignore:
   - .github
   - .ansible-lint
-  - "*.tar.gz"
+  - '*.tar.gz'
   - release-please-config.json
   - .release-please-manifest.json
