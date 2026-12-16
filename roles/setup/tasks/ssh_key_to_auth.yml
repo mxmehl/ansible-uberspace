@@ -1,0 +1,11 @@
+---
+- name: Read provided SSH key file from remote - {{ item.file }}
+  ansible.builtin.slurp:
+    src: "/home/{{ uberspace_user }}/.ssh/{{ item.file | regex_replace('.pub$', '') }}.pub"
+  register: uberspace_setup_ssh_key_file
+
+- name: Add SSH key from file to authorized keys - {{ item.file }}
+  ansible.posix.authorized_key:
+    user: "{{ uberspace_user }}"
+    state: "{{ item.state | default('present') }}"
+    key: "{{ uberspace_setup_ssh_key_file.content | b64decode }}"

@@ -1,0 +1,115 @@
+---
+- name: Ensure required variables are set
+  ansible.builtin.assert:
+    that:
+      - uberspace_user is defined
+      - uberspace_backup_passphrase is defined
+      - uberspace_backup_destination is defined
+    fail_msg: "uberspace_user, uberspace_backup_passphrase and uberspace_backup_destination must be set"
+    quiet: true
+
+- name: Ensure required applications are present
+  block:
+    - name: Ensure ~/.local/bin exists
+      ansible.builtin.file:
+        path: .local/bin
+        recurse: true
+        state: directory
+        mode: "0755"
+
+    - name: Download borg binary
+      ansible.builtin.get_url:
+        url: "{{ uberspace_backup_borg_binary }}"
+        dest: "~/.local/bin/borg"
+        mode: "0755"
+      when: ansible_facts['distribution'] == "CentOS"
+
+    - name: Install pipx
+      ansible.builtin.command:
+        cmd: "{{ uberspace_backup_pip3_executable }} install --user pipx"
+        creates: "~/.local/bin/pipx"
+      when: ansible_facts['distribution'] == "CentOS"
+
+    - name: Ensure pipx is in PATH
+      ansible.builtin.command:
+        cmd: "pipx ensurepath"
+      changed_when: false
+      when: ansible_facts['distribution'] == "CentOS"
+
+    - name: Install borgmatic (Uberspace 7)
+      ansible.builtin.command:
+        cmd: "pipx install borgmatic"
+        creates: "~/.local/bin/borgmatic"
+      when: ansible_facts['distribution'] == "CentOS"
+
+    - name: Install borgmatic (Uberspace 8)
+      ansible.builtin.command:
+        cmd: "uv tool install borgmatic"
+        creates: "~/.local/bin/borgmatic"
+      when: ansible_facts['distribution'] == "Archlinux"
+
+- name: Ensure borgmatic config directory exist
+  ansible.builtin.file:
+    path: .config/borgmatic
+    recurse: true
+    state: directory
+    mode: "0755"
+
+- name: Ensure borgmatic configuration file presence
+  ansible.builtin.template:
+    src: borgmatic-config.yaml.j2
+    dest: ".config/borgmatic/config.yaml"
+    mode: "0600"
+  diff: false # contains the repository passphrase
+  vars:
+    uberspace_backup_repo: >-
+      ssh://{{ uberspace_backup_destination.user }}@{{ uberspace_backup_destination.host }}:{{ uberspace_backup_destination.port }}{{
+      ("/", uberspace_backup_destination.basedir, uberspace_user) | path_join }}
+
+- name: Ensure borgmatic ssh key for client exists
+  ansible.builtin.user:
+    name: "{{ uberspace_user }}"
+    generate_ssh_key: true
+    ssh_key_file: "{{ uberspace_backup_ssh_key_file }}"
+    ssh_key_type: ed25519
+
+- name: Store public SSH key in variable
+  ansible.builtin.slurp:
+    src: "{{ uberspace_backup_ssh_key_file }}.pub"
+  register: uberspace_backup_ssh_pubkey
+
+- name: Ensure that correct SSH key is used to connect to borg server
+  ansible.builtin.blockinfile:
+    dest: ".ssh/config"
+    create: true
+    mode: "0644"
+    marker: "### {mark} ANSIBLE MANAGED BLOCK for {{ uberspace_backup_destination.host }} ###"
+    block: |
+      Host {{ uberspace_backup_destination.host }}
+        StrictHostKeyChecking no
+        IdentityFile ~{{ uberspace_user }}/{{ uberspace_backup_ssh_key_file }}
+        Port {{ uberspace_backup_destination.port }}
+
+- name: Ensure SSH key is allowed on the borg server
+  ansible.builtin.include_tasks: "authorize_key_{{ uberspace_backup_destination.type }}.yml"
+  vars:
+    uberspace_backup_pub_key: "{{ uberspace_backup_ssh_pubkey.content | b64decode | trim }}"
+
+- name: Ensure that borg repo is initialised
+  ansible.builtin.command: borgmatic init -e repokey
+  changed_when: uberspace_backup_borg_init.stderr != ""
+  register: uberspace_backup_borg_init
+
+- name: Ensure borgmatic and borg paths in crontab
+  ansible.builtin.cron:
+    name: PATH
+    env: true
+    job: /usr/bin:/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin:/home/{{ uberspace_user }}/.local/bin
+
+- name: Ensure cronjobs for weekly backups exist
+  ansible.builtin.cron:
+    name: "borgmatic"
+    job: chronic borgmatic -v1 --log-file /home/{{ uberspace_user }}/logs/borgmatic.log --log-file-verbosity 1
+    minute: "{{ uberspace_backup_cron.minute }}"
+    hour: "{{ uberspace_backup_cron.hour }}"
+    weekday: "{{ uberspace_backup_cron.weekday }}"

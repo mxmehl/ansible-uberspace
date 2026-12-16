@@ -1,0 +1,4 @@
+skip_list:
+  # Variables carry the shared "uberspace_" prefix, not the role name
+  - "var-naming[no-role-prefix]"
+  - "yaml[line-length]"

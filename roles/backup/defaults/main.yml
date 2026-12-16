@@ -1,0 +1,27 @@
+---
+# Required (not set here):
+#   uberspace_user
+#   uberspace_backup_passphrase: passphrase of the borg repository, keep it encrypted (Ansible Vault, SOPS, ...)
+#   uberspace_backup_destination:
+#     host: borg server
+#     user: SSH user on the borg server
+#     port: SSH port
+#     basedir: base directory on the server, each account gets a subdirectory named like the Uberspace user
+#     type: "storagebox" (authorized_keys is edited via scp from the Ansible controller) or
+#           "normal" (authorized_keys is edited via the delegation host)
+#     delegation: host managing the authorized_keys, only for type "normal"
+
+# SSH key used to connect to the borg server (relative to the home directory)
+uberspace_backup_ssh_key_file: .ssh/id_borgmatic_ed25519
+
+# Static borg binary, only used on Uberspace 7
+uberspace_backup_borg_binary: https://github.com/borgbackup/borg/releases/download/1.1.11/borg-linux64
+
+# pip used to install pipx, only on Uberspace 7
+uberspace_backup_pip3_executable: pip3.11
+
+# Cron schedule. The default spreads the hosts over a weekly window
+uberspace_backup_cron:
+  minute: "{{ 59 | random(seed=inventory_hostname) }}"
+  hour: "{{ 6 | random(seed=inventory_hostname) }}"
+  weekday: "fri"

@@ -1,0 +1,33 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+---
+# List of source directories to backup.
+source_directories:
+  - /home/{{ uberspace_user }}
+  - /var/www/virtual/{{ uberspace_user }}
+  {% if ansible_facts['distribution'] == "CentOS" %}
+  - /mysql_backup/current/{{ uberspace_user }}
+  {% elif ansible_facts['distribution'] == "Archlinux" %}
+  - /backup_mariadb/current/{{ uberspace_user }}
+  - /backup_postgresql/current/{{ uberspace_user }}
+  {% endif %}
+
+# Paths of local or remote repositories to backup to.
+repositories:
+  - path: {{ uberspace_backup_repo | trim }}
+
+encryption_passphrase: "{{ uberspace_backup_passphrase }}"
+
+# Retention policy for how many backups to keep.
+keep_daily: 3
+keep_weekly: 4
+keep_monthly: 12
+
+# Checks
+checks:
+  - name: repository
+    frequency: 4 weeks
+  - name: archives
+    frequency: 4 weeks
+  - name: extract
+    frequency: 4 weeks
+check_last: 3

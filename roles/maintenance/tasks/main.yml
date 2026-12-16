@@ -1,0 +1,51 @@
+---
+# Optional maintenance helpers. Meant to be run on demand via their tags.
+- name: Get public IP addresses
+  tags: ips
+  block:
+    - name: Get public IPv4 address
+      ansible.builtin.uri:
+        url: https://ip4.snapdns.eu
+        return_content: true
+      register: uberspace_maintenance_ipv4
+
+    - name: Get public IPv6 address
+      ansible.builtin.uri:
+        url: https://ip6.snapdns.eu
+        return_content: true
+      register: uberspace_maintenance_ipv6
+      ignore_errors: true
+
+    - name: Display the internal and public IPs
+      ansible.builtin.debug:
+        msg:
+          - "Internal IPv4: {{ ansible_facts['default_ipv4']['address'] }}"
+          - "Public IPv4: {{ uberspace_maintenance_ipv4.content }}"
+          - "Internal IPv6: {{ ansible_facts['default_ipv6']['address'] | default('') }}"
+          - "Public IPv6: {{ uberspace_maintenance_ipv6.content | default('') }}"
+
+- name: Get Borg backup information
+  tags: borg-stats
+  # Only for hosts with backups, see the backup role
+  when: uberspace_backup_passphrase is defined
+  block:
+    - name: Run borgmatic info on repository with JSON output
+      ansible.builtin.command: borgmatic rinfo --json
+      register: uberspace_maintenance_borgmatic_output
+      changed_when: false
+
+    - name: Extract required values and convert to GB (as borgmatic does)
+      ansible.builtin.set_fact:
+        uberspace_maintenance_unique_csize_gb: >-
+          {{ ((uberspace_maintenance_borgmatic_output.stdout | from_json)[0].cache.stats.unique_csize | float / 1000**3) | round(2) }}
+        uberspace_maintenance_last_modified: "{{ (uberspace_maintenance_borgmatic_output.stdout | from_json)[0].repository.last_modified }}"
+
+    - name: Display extracted values
+      vars:
+        dateformat: "%Y-%m-%dT%H:%M:%S.%f"
+      ansible.builtin.debug:
+        msg:
+          - "Repository size: {{ uberspace_maintenance_unique_csize_gb }} GB"
+          - >-
+            Last modified: {{ ((now() - uberspace_maintenance_last_modified | to_datetime(dateformat)).total_seconds() / 3600 / 24) | round(2) }}
+            days ago ({{ uberspace_maintenance_last_modified }})

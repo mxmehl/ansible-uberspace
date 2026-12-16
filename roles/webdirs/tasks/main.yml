@@ -1,0 +1,26 @@
+---
+- name: Create web directories
+  ansible.builtin.file:
+    path: "{{ uberspace_webdirs_base }}/{{ item.key }}"
+    state: directory
+    mode: "0775"
+  loop: "{{ uberspace_web_directories | dict2items }}"
+  when: item.value.link is not defined
+
+- name: Create web directory symlinks
+  ansible.builtin.file:
+    dest: "{{ uberspace_webdirs_base }}/{{ item.key }}"
+    state: link
+    src: "{{ uberspace_webdirs_base }}/{{ item.value.link }}"
+  loop: "{{ uberspace_web_directories | dict2items }}"
+  when: item.value.link is defined
+
+- name: Deploy optional web directory files
+  ansible.builtin.include_tasks:
+    file: deploy-files.yml
+    apply:
+      tags: web_directories
+  vars:
+    uberspace_webdirs_webdir: "{{ item.key }}"
+    uberspace_webdirs_files: "{{ item.value.files | default([]) if item.value is mapping else [] }}"
+  loop: "{{ uberspace_web_directories | dict2items }}"

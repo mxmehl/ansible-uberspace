@@ -1,0 +1,20 @@
+---
+# Required (not set here): uberspace_user, the name of the Uberspace account
+
+# Complete list of web domains. Domains registered on the account but not listed here are REMOVED
+# (except <user>.uber.space). Roles deploying apps must therefore only reference domains from this list.
+uberspace_web_domains: []
+
+# Complete list of mail domains. Same removal semantics as for web domains.
+uberspace_mail_domains: []
+
+# SSH key pairs to generate on the account, e.g. for deployments.
+# Items: file (name below ~/.ssh), comment (optional), state (optional, default "present")
+uberspace_ssh_keys: []
+
+# Keys allowed to log in to the account
+uberspace_authorized_keys:
+  # Items: key, key_options (optional), state (optional, default "present")
+  from_strings: []
+  # Public keys of key pairs on the account (see uberspace_ssh_keys). Items: file, state (optional)
+  from_files: []

@@ -1,0 +1,4 @@
+*.tar.gz
+.venv/
+.DS_Store
+.ansible/

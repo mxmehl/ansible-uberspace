@@ -1,0 +1,7 @@
+---
+- name: Ensure borgmatic SSH key is added to authorized_keys on the borg server
+  delegate_to: "{{ uberspace_backup_destination.delegation }}"
+  ansible.posix.authorized_key:
+    user: "{{ uberspace_backup_destination.user }}"
+    key: "{{ uberspace_backup_pub_key }}"
+    key_options: 'command="borg serve --restrict-to-path {{ uberspace_backup_destination.basedir }}/{{ uberspace_user }}"'

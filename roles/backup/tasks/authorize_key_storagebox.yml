@@ -1,0 +1,39 @@
+---
+# The storagebox has a single SSH user, so the authorized_keys file is edited on the controller:
+# download once, add the keys of all hosts of the play one by one, upload once.
+- name: Ensure borgmatic SSH key is added to authorized_keys on the StorageBox
+  delegate_to: localhost
+  block:
+    - name: Download authorized_keys file from borg server {{ uberspace_backup_destination.host }}
+      ansible.builtin.command: >
+        scp -P {{ uberspace_backup_destination.port }}
+        {{ uberspace_backup_destination.user }}@{{ uberspace_backup_destination.host }}:.ssh/authorized_keys
+        /tmp/ansible-borgmatic-authorized_keys
+      changed_when: false
+      run_once: true
+
+    - name: Add borgmatic SSH key to authorized_keys on localhost
+      ansible.posix.authorized_key:
+        user: "{{ lookup('env', 'USER') }}" # User running the playbook
+        key: "{{ uberspace_backup_pub_key }}"
+        path: /tmp/ansible-borgmatic-authorized_keys
+        key_options: >-
+          command="borg serve --restrict-to-path {{ uberspace_backup_destination.basedir }}/{{ uberspace_user }}",no-port-forwarding,no-X11-forwarding,no-pty,no-agent-forwarding,no-user-rc
+        manage_dir: false
+      throttle: 1 # Ensure that only one key is added at a time
+
+    - name: Copy modified authorized_keys to borg server {{ uberspace_backup_destination.host }}
+      ansible.builtin.command: >
+        scp -P {{ uberspace_backup_destination.port }}
+        /tmp/ansible-borgmatic-authorized_keys
+        {{ uberspace_backup_destination.user }}@{{ uberspace_backup_destination.host }}:.ssh/authorized_keys
+      changed_when: false
+      run_once: true
+
+  always:
+    - name: Remove local temporary authorized_keys file
+      ansible.builtin.file:
+        path: /tmp/ansible-borgmatic-authorized_keys
+        state: absent
+      changed_when: false
+      run_once: true

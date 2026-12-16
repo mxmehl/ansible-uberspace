@@ -1,0 +1,6 @@
+---
+- name: Provide restricted monitoring script for Icinga
+  ansible.builtin.copy:
+    src: icinga-check.sh
+    dest: "/home/{{ uberspace_user }}/icinga-check.sh"
+    mode: "0700"

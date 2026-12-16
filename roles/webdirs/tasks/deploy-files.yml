@@ -1,0 +1,9 @@
+---
+- name: Deploy web directory files
+  ansible.builtin.copy:
+    src: "{{ file.src }}"
+    dest: "{{ uberspace_webdirs_base }}/{{ uberspace_webdirs_webdir }}/{{ file.dest }}"
+    mode: "{{ file.mode | default('0664') }}"
+  loop: "{{ uberspace_webdirs_files }}"
+  loop_control:
+    loop_var: file

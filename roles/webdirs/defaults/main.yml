@@ -1,0 +1,11 @@
+---
+# Document root directory below which all web directories are created
+uberspace_webdirs_base: "/var/www/virtual/{{ ansible_env.USER }}"
+
+# Web directories to manage, keyed by directory name. Domains must be registered separately
+# via uberspace_web_domains of the setup role. Each value may be empty or contain:
+#   link:  create the directory as a symlink to another entry of this dict
+#   files: list of files to copy into the directory, each with src (searched in the role's and
+#          the playbook's files/ directories), dest (relative to the directory) and mode (optional,
+#          default "0664")
+uberspace_web_directories: {}
