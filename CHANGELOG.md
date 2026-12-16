@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/mxmehl/ansible-uberspace/compare/v0.1.0...v0.2.0) (2026-12-16)
+
+
+### 🚀 New Features
+
+* provide common roles used for setting up services ([f96288e](https://github.com/mxmehl/ansible-uberspace/commit/f96288eded2e75e3460a33aff5c98dcc0393979b))
+
+
+### ⚙ Chores
+
+* add release-please workflow ([8d516e2](https://github.com/mxmehl/ansible-uberspace/commit/8d516e25748e14c1347420cb57352deed39329e7))
+
 ## 0.1.0
 
 - Initial release, consolidating the `uberspace-setup`, `uberspace-webdirs` and `uberspace-maintenance` roles of two separate repositories.
