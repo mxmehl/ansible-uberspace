@@ -18,6 +18,7 @@ tags:
 dependencies:
   community.crypto: ">=2.0.0"
   ansible.posix: ">=1.0.0"
+  community.general: ">=8.0.0"
 build_ignore:
   - .github
   - .ansible-lint

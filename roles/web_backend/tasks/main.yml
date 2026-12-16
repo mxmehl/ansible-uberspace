@@ -1,0 +1,22 @@
+---
+- name: Ensure the required variables are set
+  ansible.builtin.assert:
+    that:
+      - uberspace_web_backend_domain is defined
+      - uberspace_web_backend_port is defined
+    fail_msg: "uberspace_web_backend_domain and uberspace_web_backend_port must be set"
+    quiet: true
+
+# The domain itself is managed by the setup role, which also removes unlisted domains
+- name: Ensure the web domain is managed by the setup role
+  ansible.builtin.assert:
+    that: uberspace_web_backend_domain in (uberspace_web_domains | default([]))
+    fail_msg: "{{ uberspace_web_backend_domain }} must be listed in uberspace_web_domains, or it is removed again by the setup role"
+    quiet: true
+
+# shortcut: runs on every play and never reports a change, upgrade once the output of
+# "uberspace web backend list" is known for all Uberspace versions
+- name: Create web backend for {{ uberspace_web_backend_domain }}{{ uberspace_web_backend_path }} # noqa name[template]
+  ansible.builtin.command:
+    cmd: "uberspace web backend set {{ uberspace_web_backend_domain }}{{ uberspace_web_backend_path }} --http --port {{ uberspace_web_backend_port }}"
+  changed_when: false

@@ -1,0 +1,37 @@
+---
+- name: Ensure the required variables are set
+  ansible.builtin.assert:
+    that:
+      - uberspace_supervisord_name is defined
+      - uberspace_supervisord_command is defined
+    fail_msg: "uberspace_supervisord_name and uberspace_supervisord_command must be set"
+    quiet: true
+
+- name: Deploy supervisord service {{ uberspace_supervisord_name }}
+  ansible.builtin.template:
+    src: service.ini.j2
+    dest: "{{ ansible_env.HOME }}/etc/services.d/{{ uberspace_supervisord_name }}.ini"
+    mode: "0644"
+
+# Always run, so that a configuration that is on disk but was never loaded is picked up as well.
+# The community.general.supervisorctl module cannot do this: "present" ignores known programs
+- name: Make supervisord read the service configuration
+  ansible.builtin.command: supervisorctl reread # noqa: command-instead-of-module
+  changed_when: false
+
+# Restarts the program if (and only if) its configuration changed, and adds it if it is new
+- name: Apply the service configuration of {{ uberspace_supervisord_name }}
+  ansible.builtin.command: "supervisorctl update {{ uberspace_supervisord_name }}" # noqa: command-instead-of-module
+  register: uberspace_supervisord_update
+  changed_when: uberspace_supervisord_update.stdout | trim | length > 0
+
+- name: Ensure the service is known to supervisord {{ uberspace_supervisord_name }}
+  community.general.supervisorctl:
+    name: "{{ uberspace_supervisord_name }}"
+    state: present
+
+- name: Restart supervisord service {{ uberspace_supervisord_name }}
+  community.general.supervisorctl:
+    name: "{{ uberspace_supervisord_name }}"
+    state: restarted
+  when: uberspace_supervisord_restart | bool and uberspace_supervisord_update is not changed

@@ -1,0 +1,23 @@
+---
+# Installs a Python application from PyPI with uv (https://docs.astral.sh/uv/) as user tool, and
+# runs its database migrations. uv must already be installed for the Uberspace user.
+#
+# Required (not set here):
+#   uberspace_python_package_name: PyPI package name
+#
+# Result: uberspace_python_package_changed is true if the package was installed or upgraded or
+# a migration was applied, i.e. if the service needs a restart.
+
+# Version to install. "latest" installs the newest version only if the app is not installed yet,
+# pin a version to upgrade
+uberspace_python_package_version: latest
+
+# Optional, additional arguments for "uv tool install", e.g. --with or --index
+uberspace_python_package_extra_args: ""
+
+# Set to true if the extra arguments contain credentials, e.g. for a private index
+uberspace_python_package_no_log: false
+
+# Optional, command that applies database migrations (Flask-Migrate/Alembic). It is run after
+# every install, and counts as a change only if it applied a migration
+# uberspace_python_package_migrate_cmd: "castmail2list-cli --db upgrade"

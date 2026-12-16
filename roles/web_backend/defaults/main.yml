@@ -1,0 +1,11 @@
+---
+# Points a web domain (and optionally a path) of the Uberspace account to a local HTTP service.
+# The domain itself is managed by the setup role and must be listed in uberspace_web_domains,
+# because setup removes every domain that is not listed there.
+#
+# Required (not set here):
+#   uberspace_web_backend_domain: domain of the backend
+#   uberspace_web_backend_port: local port the service listens on
+
+# Optional, path below the domain, e.g. "/api". Empty for the whole domain
+uberspace_web_backend_path: ""

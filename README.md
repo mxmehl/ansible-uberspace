@@ -11,6 +11,11 @@ Roles to manage [Uberspace](https://uberspace.de) accounts, both Uberspace 7 (Ce
 | `mxmehl.uberspace.maintenance` | On-demand helpers: public IPs (tag `ips`), borg repository stats (tag `borg-stats`) |
 | `mxmehl.uberspace.backup` | Opt-in. Installs and configures borgmatic, authorizes the account's SSH key on the borg server, schedules the backup |
 | `mxmehl.uberspace.monitoring` | Opt-in. Provides a restricted check script that can be used as SSH forced command, e.g. for Icinga |
+| `mxmehl.uberspace.python_package` | Building block for app roles. Installs or upgrades a PyPI application with uv and runs its migrations |
+| `mxmehl.uberspace.supervisord` | Building block for app roles. Writes a supervisord service ini, loads it and restarts the service on demand |
+| `mxmehl.uberspace.web_backend` | Building block for app roles. Points a web domain listed in `uberspace_web_domains` to a local port |
+
+The building block roles are meant to be called from your own app roles with `include_role` and `vars:`. They assume Uberspace 7 with supervisord and an installed `uv`.
 
 All variables are documented in the `defaults/main.yml` of the respective role and are prefixed with `uberspace_`. `uberspace_user` is required by all roles.
 

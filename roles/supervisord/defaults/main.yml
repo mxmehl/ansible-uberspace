@@ -1,0 +1,24 @@
+---
+# Manages a supervisord service of the Uberspace user: writes ~/etc/services.d/<name>.ini, loads it
+# and restarts the service if requested.
+#
+# Required (not set here):
+#   uberspace_supervisord_name: name of the program
+#   uberspace_supervisord_command: command to run. Use %(ENV_HOME)s for the home directory
+
+# Working directory of the program, optional. Use %(ENV_HOME)s for the home directory
+# uberspace_supervisord_directory: "%(ENV_HOME)s/.config/myapp"
+
+# Environment variables of the program, e.g. {PYTHONPATH: "%(ENV_HOME)s/.config/myapp"}
+uberspace_supervisord_environment: {}
+
+# Seconds the program has to stay up to count as started. Uberspace requires a high value to
+# prevent a broken service from looping
+uberspace_supervisord_startsecs: 30
+
+# Optional, signal used to stop the program (e.g. QUIT)
+# uberspace_supervisord_stopsignal: QUIT
+
+# Set to true if the service has to be restarted even if its configuration is unchanged, e.g.
+# because the application or its settings changed. A changed ini file already restarts the service
+uberspace_supervisord_restart: false

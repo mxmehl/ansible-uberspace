@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[program:{{ uberspace_supervisord_name }}]
+{% if uberspace_supervisord_directory is defined %}
+directory={{ uberspace_supervisord_directory }}
+{% endif %}
+command={{ uberspace_supervisord_command }}
+{% if uberspace_supervisord_environment %}
+environment={% for key, value in uberspace_supervisord_environment.items() %}{{ key }}="{{ value }}"{{ "," if not loop.last }}{% endfor %}
+
+{% endif %}
+autostart=yes
+autorestart=yes
+startsecs={{ uberspace_supervisord_startsecs }}
+stopasgroup=true
+{% if uberspace_supervisord_stopsignal is defined %}
+stopsignal={{ uberspace_supervisord_stopsignal }}
+{% endif %}
