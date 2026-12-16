@@ -23,3 +23,5 @@ build_ignore:
   - .github
   - .ansible-lint
   - "*.tar.gz"
+  - release-please-config.json
+  - .release-please-manifest.json
