@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/mxmehl/ansible-uberspace/compare/v0.2.0...v0.3.0) (2026-12-18)
+
+
+### 🚀 New Features
+
+* add role for managing mail accounts (Uberspace 8 only) ([2860486](https://github.com/mxmehl/ansible-uberspace/commit/2860486d2b358b039c21aa21773855479848ae3a))
+
 ## [0.2.0](https://github.com/mxmehl/ansible-uberspace/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 
