@@ -1,0 +1,103 @@
+---
+# Offline test of roles/mail/tasks/plan.yml. Run: ansible-playbook tests/mail_plan.yml
+- name: Test the mail plan
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    uberspace_mail_registered_domains: [example.org]
+    uberspace_mail_mailboxes: [box@example.org, new@example.org]
+    # Trimmed output of "uberspace mail address list -J"
+    uberspace_mail_current:
+      box@example.org:
+        mailaddr: box@example.org
+        alias_of: null
+        forwards: [{destination: a@example.net, keep: true}]
+        keep_forwards: true
+        is_catchall: false
+      al@example.org:
+        mailaddr: al@example.org
+        alias_of: {mailaddr: box@example.org}
+        forwards: []
+        keep_forwards: true
+        is_catchall: false
+    # Each case: entry, pw_matches, expected errors (count) and expected argv tails
+    cases:
+      - name: no-op
+        entry: {address: box@example.org, forwards: [a@example.net], keep_forwards: true, catchall: false, password: pw}
+        pw_matches: true
+        errors: 0
+        argv: []
+      - name: add mailbox
+        entry: {address: new@example.org, password: pw, forwards: [b@example.net], keep_forwards: false}
+        pw_matches: false
+        errors: 0
+        argv: [[uberspace, mail, address, add, new@example.org, --password, pw, --forward, b@example.net, --no-keep-forwards, --wait, -J]]
+      - name: add mailbox without password
+        entry: {address: new@example.org}
+        pw_matches: false
+        errors: 1
+        argv: []
+      - name: add alias
+        entry: {address: al2@example.org, alias_of: box@example.org}
+        pw_matches: false
+        errors: 0
+        argv: [[uberspace, mail, address, add, al2@example.org, --alias-of, box@example.org, --wait, -J]]
+      - name: add and remove forward
+        entry: {address: box@example.org, forwards: [b@example.net]}
+        pw_matches: true
+        errors: 0
+        argv:
+          - [uberspace, mail, address, set, box@example.org, --forward, b@example.net, --wait, -J]
+          - [uberspace, mail, address, set, box@example.org, --no-forward, a@example.net, --wait, -J]
+      - name: flip flags
+        entry: {address: box@example.org, forwards: [a@example.net], catchall: true, keep_forwards: false}
+        pw_matches: true
+        errors: 0
+        argv: [[uberspace, mail, address, set, box@example.org, --catchall, --no-keep-forwards, --wait, -J]]
+      - name: alias target changes
+        entry: {address: al@example.org, alias_of: new@example.org}
+        pw_matches: false
+        errors: 0
+        argv:
+          - [uberspace, mail, address, del, al@example.org, --wait, -J]
+          - [uberspace, mail, address, add, al@example.org, --alias-of, new@example.org, --wait, -J]
+      - name: alias becomes mailbox
+        entry: {address: al@example.org, password: pw}
+        pw_matches: false
+        errors: 0
+        argv:
+          - [uberspace, mail, address, del, al@example.org, --wait, -J]
+          - [uberspace, mail, address, add, al@example.org, --password, pw, --wait, -J]
+      - name: mailbox must not become alias
+        entry: {address: box@example.org, alias_of: new@example.org}
+        pw_matches: false
+        errors: 1
+        argv: []
+      - name: unregistered domain
+        entry: {address: x@unknown.example, password: pw}
+        pw_matches: false
+        errors: 1
+        argv: []
+      - name: password mismatch
+        entry: {address: box@example.org, forwards: [a@example.net], password: pw}
+        pw_matches: false
+        errors: 0
+        argv: [[uberspace, mail, address, set, box@example.org, --password, pw, --wait, -J]]
+      - name: forwards key removed removes the forward
+        entry: {address: box@example.org}
+        pw_matches: true
+        errors: 0
+        argv: [[uberspace, mail, address, set, box@example.org, --no-forward, a@example.net, --wait, -J]]
+      - name: empty forwards removes the forward
+        entry: {address: box@example.org, forwards: []}
+        pw_matches: true
+        errors: 0
+        argv: [[uberspace, mail, address, set, box@example.org, --no-forward, a@example.net, --wait, -J]]
+  tasks:
+    - name: Plan and compare every case
+      ansible.builtin.include_tasks: plan_case.yml
+      loop: "{{ cases }}"
+      loop_control:
+        loop_var: case
+        label: "{{ case.name }}"

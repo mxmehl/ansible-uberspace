@@ -1,0 +1,13 @@
+---
+- name: Plan {{ case.name }}
+  vars:
+    uberspace_mail_entry: "{{ case.entry }}"
+    uberspace_mail_pw_matches: "{{ case.pw_matches }}"
+  ansible.builtin.include_tasks: ../roles/mail/tasks/plan.yml
+
+- name: Check {{ case.name }}
+  ansible.builtin.assert:
+    that:
+      - uberspace_mail_errors | length == case.errors
+      - uberspace_mail_commands | map(attribute='argv') | list == case.argv
+    quiet: true

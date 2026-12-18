@@ -7,6 +7,7 @@ Roles to manage [Uberspace](https://uberspace.de) accounts, both Uberspace 7 (Ce
 | Role | Purpose |
 |---|---|
 | `mxmehl.uberspace.setup` | Reconciles web and mail domains (domains not listed are removed!), generates SSH keys, manages `authorized_keys`, enables logs |
+| `mxmehl.uberspace.mail` | Opt-in, Uberspace 8 only. Manages mail addresses, aliases, forwards, flags and passwords (`uberspace_mail_accounts`). Run it after `setup`, which registers the mail domains |
 | `mxmehl.uberspace.webdirs` | Creates web directories, symlinks and static files below the document root |
 | `mxmehl.uberspace.maintenance` | On-demand helpers: public IPs (tag `ips`), borg repository stats (tag `borg-stats`) |
 | `mxmehl.uberspace.backup` | Opt-in. Installs and configures borgmatic, authorizes the account's SSH key on the borg server, schedules the backup |
@@ -46,6 +47,7 @@ Application roles that register a web backend should treat `uberspace_web_domain
 ## Limitations
 
 - `ansible-playbook --check` does not give meaningful results, as the `uberspace ... list` commands are skipped. Verify changes by running against a host and expecting `changed=0` for a second run.
+- The `mail` role only supports Uberspace 8. It never deletes addresses that are not listed in `uberspace_mail_accounts`, it only warns about them. An alias is deleted and re-created if its target changes or if it becomes a mailbox. Turning a mailbox into an alias is reported as an error and skipped, because it would delete the mailbox. A password is required to create a mailbox. Passwords are changed if the stored hash does not match (checked with `perl`'s `crypt()` on the host). They are passed on the command line (Uberspace 8 hides it from other users) and censored in the Ansible output. Not supported are comments and sysmail addresses. `--check` lists the commands that would run.
 - The `storagebox` backup destination type edits `authorized_keys` on the controller via `scp` and relies on the linear strategy so that all hosts of a play are handled in one go.
 
 ## License

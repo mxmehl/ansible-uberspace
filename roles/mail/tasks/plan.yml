@@ -1,0 +1,81 @@
+---
+# Pure computation, runs no commands. Compares uberspace_mail_entry with the current state and sets:
+#   uberspace_mail_errors:   reasons why the entry must be skipped
+#   uberspace_mail_commands: list of {argv, secret (optional, true if argv contains the password)} to run in this order
+#
+# Inputs: uberspace_mail_entry, uberspace_mail_current (by mailaddr), uberspace_mail_registered_domains,
+# uberspace_mail_mailboxes, uberspace_mail_pw_matches (does the stored hash match the configured password?)
+- name: Plan changes for {{ uberspace_mail_entry.address }}
+  vars:
+    _addr: "{{ uberspace_mail_entry.address }}"
+    _cur: "{{ uberspace_mail_current[_addr] | default({}) }}"
+    _exists: "{{ _cur.mailaddr is defined }}"
+    # Empty if the current address is a mailbox
+    _cur_alias_of: "{{ _cur.alias_of.mailaddr | default('') }}"
+    _entry_alias: "{{ uberspace_mail_entry.alias_of is defined }}"
+    _errors: >-
+      {{ ([_addr ~ ': mail domain ' ~ (_addr.split('@')[-1]) ~ ' is not registered on the account']
+           if _addr.split('@')[-1] not in uberspace_mail_registered_domains else [])
+       + ([_addr ~ ': alias target ' ~ uberspace_mail_entry.alias_of ~ ' is not a mailbox']
+           if _entry_alias and uberspace_mail_entry.alias_of not in uberspace_mail_mailboxes else [])
+       + ([_addr ~ ': an alias must not set password, forwards, keep_forwards or catchall']
+           if _entry_alias and (uberspace_mail_entry.keys() | intersect(['password', 'forwards', 'keep_forwards', 'catchall']) | length > 0) else [])
+       + ([_addr ~ ': is a mailbox, converting it to an alias would delete it. Delete it manually first']
+           if _entry_alias and _exists and not _cur_alias_of else [])
+       + ([_addr ~ ': a password is required to create a mailbox']
+           if not _entry_alias and (not _exists or _cur_alias_of) and uberspace_mail_entry.password is not defined else []) }}
+    _fwd_desired: "{{ uberspace_mail_entry.forwards | default([]) }}"
+    _fwd_current: "{{ _cur.forwards | default([]) | map(attribute='destination') | list }}"
+    _commands: >-
+      {%- set base = ['uberspace', 'mail', 'address'] -%}
+      {%- set tail = ['--wait', '-J'] -%}
+      {%- set ns = namespace(cmds=[], args=[]) -%}
+      {%- if _errors | length > 0 -%}
+      {#- nothing to do -#}
+      {%- elif _entry_alias -%}
+      {%- if not _exists or _cur_alias_of != uberspace_mail_entry.alias_of -%}
+      {%- if _exists -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['del', _addr] + tail}] -%}
+      {%- endif -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['add', _addr, '--alias-of', uberspace_mail_entry.alias_of] + tail}] -%}
+      {%- endif -%}
+      {%- elif not _exists or _cur_alias_of -%}
+      {%- if _exists -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['del', _addr] + tail}] -%}
+      {%- endif -%}
+      {%- for f in _fwd_desired -%}
+      {%- set ns.args = ns.args + ['--forward', f] -%}
+      {%- endfor -%}
+      {%- if uberspace_mail_entry.catchall is defined -%}
+      {%- set ns.args = ns.args + ['--catchall' if uberspace_mail_entry.catchall else '--no-catchall'] -%}
+      {%- endif -%}
+      {%- if uberspace_mail_entry.keep_forwards is defined -%}
+      {%- set ns.args = ns.args + ['--keep-forwards' if uberspace_mail_entry.keep_forwards else '--no-keep-forwards'] -%}
+      {%- endif -%}
+      {#- The password is on the command line, which is hidden from other users by hidepid on Uberspace 8. Such commands are marked secret for no_log -#}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['add', _addr, '--password', uberspace_mail_entry.password] + ns.args + tail, 'secret': true}] -%}
+      {%- else -%}
+      {%- for f in _fwd_desired | difference(_fwd_current) -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['set', _addr, '--forward', f] + tail}] -%}
+      {%- endfor -%}
+      {%- for f in _fwd_current | difference(_fwd_desired) -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['set', _addr, '--no-forward', f] + tail}] -%}
+      {%- endfor -%}
+      {%- if uberspace_mail_entry.catchall is defined and uberspace_mail_entry.catchall != _cur.is_catchall -%}
+      {%- set ns.args = ns.args + ['--catchall' if uberspace_mail_entry.catchall else '--no-catchall'] -%}
+      {%- endif -%}
+      {%- if uberspace_mail_entry.keep_forwards is defined and uberspace_mail_entry.keep_forwards != _cur.keep_forwards -%}
+      {%- set ns.args = ns.args + ['--keep-forwards' if uberspace_mail_entry.keep_forwards else '--no-keep-forwards'] -%}
+      {%- endif -%}
+      {%- if uberspace_mail_entry.password is defined and not uberspace_mail_pw_matches -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['set', _addr, '--password', uberspace_mail_entry.password] + ns.args + tail, 'secret': true}] -%}
+      {%- elif ns.args | length > 0 -%}
+      {%- set ns.cmds = ns.cmds + [{'argv': base + ['set', _addr] + ns.args + tail}] -%}
+      {%- endif -%}
+      {%- endif -%}
+      {{ ns.cmds | to_json }}
+  ansible.builtin.set_fact:
+    uberspace_mail_errors: "{{ _errors }}"
+    # Ansible may already have parsed the JSON text into a list
+    uberspace_mail_commands: "{{ _commands if _commands is not string else _commands | from_json }}"
+  no_log: true

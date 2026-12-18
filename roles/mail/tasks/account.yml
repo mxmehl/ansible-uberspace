@@ -1,0 +1,59 @@
+---
+# Handles one entry, uberspace_mail_entry, see plan.yml
+- name: Check whether the password is up to date
+  vars:
+    _cur: "{{ uberspace_mail_current[uberspace_mail_entry.address] | default({}) }}"
+    _hash: "{{ (_cur.password_hash | default('', true)) | regex_replace('^\\{[A-Za-z0-9-]+\\}', '') }}"
+  ansible.builtin.command:
+    # The stored hash is the salt/setting for crypt(), which works for every hash type of the host.
+    # Hashes of different types occur (yescrypt for add, SHA512-CRYPT for set)
+    argv: [perl, -e, 'local $/; my $p = <STDIN>; print crypt($p, $ARGV[0])', "{{ _hash }}"]
+    stdin: "{{ uberspace_mail_entry.password }}"
+    stdin_add_newline: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+  register: uberspace_mail_pw_check
+  when:
+    - uberspace_mail_entry.password is defined
+    - _hash | length > 0
+    - not _cur.alias_of | default(none)
+
+- name: Remember whether the password matches
+  vars:
+    _cur: "{{ uberspace_mail_current[uberspace_mail_entry.address] | default({}) }}"
+  ansible.builtin.set_fact:
+    uberspace_mail_pw_matches: >-
+      {{ uberspace_mail_pw_check is not skipped
+         and uberspace_mail_pw_check.stdout == (_cur.password_hash | regex_replace('^\{[A-Za-z0-9-]+\}', '')) }}
+  no_log: true
+
+- name: Plan changes
+  ansible.builtin.include_tasks: plan.yml
+
+- name: Report entries that are skipped # noqa ignore-errors
+  ansible.builtin.fail:
+    msg: "ERROR: {{ uberspace_mail_errors | join('; ') }}. Nothing is changed for this address."
+  when: uberspace_mail_errors | length > 0
+  ignore_errors: true
+
+- name: Show planned changes of {{ uberspace_mail_entry.address }}
+  ansible.builtin.debug:
+    msg: "{{ item.argv | join(' ') }}"
+  changed_when: true
+  # Commands with a password are hidden
+  no_log: "{{ item.secret | default(false) }}"
+  when: ansible_check_mode
+  loop: "{{ uberspace_mail_commands }}"
+  loop_control:
+    label: "{{ item.argv[3] }} {{ item.argv[4] }}"
+
+- name: Apply changes of {{ uberspace_mail_entry.address }}
+  ansible.builtin.command:
+    argv: "{{ item.argv }}"
+  register: uberspace_mail_apply
+  changed_when: true
+  no_log: "{{ item.secret | default(false) }}"
+  loop: "{{ uberspace_mail_commands }}"
+  loop_control:
+    label: "{{ item.argv[3] }} {{ item.argv[4] }}"

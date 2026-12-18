@@ -1,0 +1,27 @@
+---
+# Manages mail addresses, aliases, forwards and flags of an Uberspace 8 account. Uberspace 7 is NOT supported.
+# Mail domains must already be registered, see uberspace_mail_domains of the setup role.
+#
+# Required (not set here):
+#   uberspace_user
+#
+# Mailboxes are created before aliases. Forwards of a mailbox are always managed (not set: none). Other keys that are left out of an entry are not managed.
+#
+# Addresses on the account that are not listed here (except those on <user>.uber.space) only produce a
+# warning, they are never deleted. An entry on a domain that is not registered is reported and skipped.
+#
+# Entry of a mailbox:
+#   address: "inquiry@example.org"
+#   password: "..."                  # required for creating a mailbox. Changed if the stored hash differs. Keep it in a *.sops.yml.
+#                                    # It is passed on the command line, which Uberspace 8 hides from other users (hidepid)
+#   forwards: ["a@example.net"]      # complete list of forward destinations. Not set: no forwards, existing ones are removed
+#   keep_forwards: true              # keep a copy of forwarded mail in the mailbox
+#   catchall: false
+#
+# Entry of an alias (no other key allowed, the target must be a mailbox):
+#   address: "max@example.org"
+#   alias_of: "inquiry@example.org"
+#
+# Changing the target of an alias or turning an alias into a mailbox deletes and re-creates the alias.
+# Turning a mailbox into an alias is an error, because it would delete the mailbox. Delete it manually first.
+uberspace_mail_accounts: []

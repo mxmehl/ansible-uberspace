@@ -1,0 +1,65 @@
+---
+- name: Ensure the Uberspace user is known
+  ansible.builtin.assert:
+    that: uberspace_user is defined
+    fail_msg: "uberspace_user must be set to the name of the Uberspace account"
+    quiet: true
+
+- name: Ensure Uberspace 8
+  ansible.builtin.assert:
+    that: ansible_facts['distribution'] == "Archlinux"
+    fail_msg: "The mail role only supports Uberspace 8"
+    quiet: true
+
+- name: Get registered mail domains
+  ansible.builtin.command:
+    cmd: uberspace mail domain list --json
+  changed_when: false
+  check_mode: false
+  register: uberspace_mail_domain_list_raw
+
+- name: Get existing mail addresses
+  ansible.builtin.command:
+    cmd: uberspace mail address list -J
+  changed_when: false
+  check_mode: false
+  register: uberspace_mail_address_list_raw
+
+- name: Parse the state of the account
+  ansible.builtin.set_fact:
+    uberspace_mail_registered_domains: "{{ uberspace_mail_domain_list_raw.stdout | from_json | map(attribute='name') | list }}"
+    # Addresses of the account by mailaddr, including aliases
+    uberspace_mail_current: >-
+      {{ dict((uberspace_mail_address_list_raw.stdout | from_json | map(attribute='mailaddr'))
+              | zip(uberspace_mail_address_list_raw.stdout | from_json)) }}
+
+- name: Collect mailboxes and unlisted addresses
+  ansible.builtin.set_fact:
+    # Addresses that exist or will be created as mailboxes, i.e. valid alias targets
+    uberspace_mail_mailboxes: >-
+      {{ (uberspace_mail_current | dict2items | rejectattr('value.alias_of') | map(attribute='key') | list)
+         + (uberspace_mail_accounts | rejectattr('alias_of', 'defined') | map(attribute='address') | list) }}
+    uberspace_mail_unlisted: >-
+      {{ uberspace_mail_current.keys() | list
+         | difference(uberspace_mail_accounts | map(attribute='address') | list)
+         | reject('match', '.*@' ~ (uberspace_user | regex_escape) ~ '\.uber\.space$') | list }}
+
+- name: Warn about addresses that are not configured # noqa ignore-errors
+  ansible.builtin.fail:
+    msg: "WARNING: Addresses exist on the account but not in uberspace_mail_accounts (they are left untouched): {{ uberspace_mail_unlisted | join(', ') }}"
+  when: uberspace_mail_unlisted | length > 0
+  ignore_errors: true
+
+- name: Manage mailboxes
+  ansible.builtin.include_tasks: account.yml
+  loop: "{{ uberspace_mail_accounts | rejectattr('alias_of', 'defined') | list }}"
+  loop_control:
+    loop_var: uberspace_mail_entry
+    label: "{{ uberspace_mail_entry.address }}"
+
+- name: Manage aliases
+  ansible.builtin.include_tasks: account.yml
+  loop: "{{ uberspace_mail_accounts | selectattr('alias_of', 'defined') | list }}"
+  loop_control:
+    loop_var: uberspace_mail_entry
+    label: "{{ uberspace_mail_entry.address }}"
